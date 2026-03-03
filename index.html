@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DFT — Correlation Visualized</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #111118;
+    --border: #222230;
+    --accent: #00e5ff;
+    --accent2: #ff4b6e;
+    --accent3: #b8ff57;
+    --text: #ffffff;
+    --text-dim: #555570;
+    --text-bright: #eeeeff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', monospace;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 300;
+    font-size: 1.1rem;
+    letter-spacing: 0.2em;
+    color: #ffffff;
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .subtitle {
+    font-size: 0.78rem;
+    color: #ffffff;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.05em;
+    margin-bottom: 2rem;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-width: 1100px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 1.2rem 1.4rem;
+  }
+
+  .panel-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 0.8rem;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    background: #080810;
+    border: 1px solid var(--border);
+  }
+
+  .controls {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .control-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: #ffffff;
+    width: 140px;
+    flex-shrink: 0;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    background: var(--border);
+    height: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .value-display {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--accent);
+    width: 60px;
+    text-align: right;
+  }
+
+  .result-panel {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 1.2rem 1.4rem;
+  }
+
+  .spectrum-wrap {
+    position: relative;
+  }
+
+  .big-numbers {
+    display: flex;
+    gap: 3rem;
+    margin-top: 1rem;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .number-block label {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #ffffff;
+    display: block;
+    margin-bottom: 0.2rem;
+  }
+
+  .number-block .val {
+    font-size: 1.6rem;
+    font-weight: 300;
+  }
+
+  .val.real { color: var(--accent); }
+  .val.imag { color: var(--accent2); }
+  .val.mag  { color: var(--accent3); }
+
+  .explanation {
+    margin-top: 1rem;
+    font-size: 0.8rem;
+    line-height: 1.7;
+    color: var(--text);
+    max-width: 700px;
+    border-left: 2px solid var(--border);
+    padding-left: 1rem;
+  }
+
+  .explanation span.hi { color: var(--accent); }
+  .explanation span.hi2 { color: var(--accent2); }
+  .explanation span.hi3 { color: var(--accent3); }
+
+  .full-width {
+    grid-column: 1 / -1;
+  }
+
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  .legend {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: #ffffff;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: #ffffff;
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  button:hover, button.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  button.active {
+    background: rgba(0,229,255,0.07);
+  }
+</style>
+</head>
+<body>
+
+<h1>FFT / DFT — From Theory to Max</h1>
+<p class="subtitle">a visual guide to spectral analysis — from correlation to pfft~</p>
+
+<div style="display:flex; gap:0.5rem; margin-bottom:1.5rem; max-width:1100px;">
+  <button id="tabBtn0" onclick="switchTab(0)" style="font-size:0.75rem; padding:0.5rem 1.2rem; border-color:var(--accent); color:var(--accent); background:rgba(0,229,255,0.07);">00 · dictionary</button>
+  <button id="tabBtn1" onclick="switchTab(1)" style="font-size:0.75rem; padding:0.5rem 1.2rem;">01 · correlation</button>
+  <button id="tabBtn2" onclick="switchTab(2)" style="font-size:0.75rem; padding:0.5rem 1.2rem;">02 · all bins + resynthesis</button>
+  <button id="tabBtn3" onclick="switchTab(3)" style="font-size:0.75rem; padding:0.5rem 1.2rem;">03 · reconstruction</button>
+  <button id="tabBtn4" onclick="switchTab(4)" style="font-size:0.75rem; padding:0.5rem 1.2rem;">04 · fft in max</button>
+</div>
+
+<div id="tab0" style="max-width:1100px;">
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+
+    <!-- Fourier Transform -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem; grid-column:1/-1;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">fourier transform — FT</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">Any signal can be described as a sum of sine waves.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        The Fourier Transform is the mathematical operation that takes a signal and tells you which frequencies are present in it, and how much of each.<br><br>
+        The original FT works on continuous, infinite signals. In practice we work with digital audio — finite, discrete samples — so we use a version adapted for that reality: the DFT.
+      </div>
+    </div>
+
+    <!-- DFT -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">discrete fourier transform — DFT</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">The FT adapted for digital audio — finite, sampled signals.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        The DFT takes a block of N samples and asks: <em>how much of each frequency is in this block?</em><br><br>
+        It does this by <strong style="color:#b8ff57;">correlation</strong> — for each test frequency, multiply the signal by a cosine and a sine of that frequency, then sum all the products. If the frequency is present, the products stay consistently positive and the sum is large. If absent, they cancel out and the sum is near zero.<br><br>
+        For N samples, the DFT tests N frequencies and produces N results — each one a pair of numbers: the correlation with a cosine (called real) and the correlation with a sine (called imaginary).
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; color:#b8ff57; line-height:2;">
+        X[k] = Σ x[n] · e<sup>−j2πkn/N</sup><br>
+        <span style="color:#888899; font-size:0.65rem;">where x[n] = input signal, k = bin index, N = frame size</span><br>
+        <span style="color:#888899; font-size:0.65rem;">real part = correlate with cos &nbsp;·&nbsp; imaginary part = correlate with sin</span>
+      </div>
+      <div style="margin-top:0.8rem; font-size:0.78rem; color:#888899;">
+        Cost: N × N multiplications. For N=512 → 262,144 operations.
+      </div>
+    </div>
+
+    <!-- FFT -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">fast fourier transform — FFT</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">Same result as DFT. Just much faster.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        The FFT is not a different transform — it is an algorithm that computes the exact same DFT result, but by reusing redundant calculations.<br><br>
+        It works by recursively splitting the problem in half. Instead of computing N correlations of length N, it computes many smaller correlations and recombines them. The result is identical — only the speed changes.
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; color:#b8ff57; line-height:2;">
+        DFT cost: &nbsp;N²<br>
+        FFT cost: &nbsp;N · log₂(N)<br>
+        <span style="color:#888899; font-size:0.65rem;">N=512: &nbsp;262,144 &nbsp;→ &nbsp;4,608 operations</span>
+      </div>
+      <div style="margin-top:0.8rem; font-size:0.78rem; color:#888899;">
+        In Max: <span style="color:#ffffff;">fft~</span> and <span style="color:#ffffff;">pfft~</span> both use the FFT algorithm internally. You never see the intermediate steps — only the final bin values.
+      </div>
+    </div>
+
+    <!-- Bin -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem; grid-column:1/-1;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">bin</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">One frequency slot in the DFT output.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        The DFT divides the frequency range from 0 Hz to the sample rate into N equally spaced slots called bins. Each bin represents the correlation result at one specific frequency.<br><br>
+        Bin 0 is DC (0 Hz — the average value of the signal). Bins 1 through N/2 are the useful audio range up to Nyquist. Bins N/2+1 through N−1 are a mirror image of the lower half and contain no new information.
+      </div>
+      <div style="margin-top:1rem; display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem;">
+        <div style="background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; line-height:2;">
+          <div style="color:#888899; font-size:0.65rem; margin-bottom:0.3rem;">bin width (frequency resolution)</div>
+          <div style="color:#b8ff57;">bin width = sample rate ÷ N</div>
+          <div style="color:#888899; font-size:0.65rem;">48000 ÷ 512 = <span style="color:#ffffff;">93.75 Hz</span></div>
+        </div>
+        <div style="background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; line-height:2;">
+          <div style="color:#888899; font-size:0.65rem; margin-bottom:0.3rem;">frequency of bin k</div>
+          <div style="color:#b8ff57;">freq = k × (sample rate ÷ N)</div>
+          <div style="color:#888899; font-size:0.65rem;">bin 5 = 5 × 93.75 = <span style="color:#ffffff;">468.75 Hz</span></div>
+        </div>
+        <div style="background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; line-height:2;">
+          <div style="color:#888899; font-size:0.65rem; margin-bottom:0.3rem;">useful bins</div>
+          <div style="color:#b8ff57;">N ÷ 2 bins</div>
+          <div style="color:#888899; font-size:0.65rem;">N=512 → <span style="color:#ffffff;">256 useful bins</span></div>
+        </div>
+      </div>
+      <div style="margin-top:0.8rem; font-size:0.78rem; color:#888899; line-height:1.8;">
+        A frequency that falls exactly on a bin boundary is represented perfectly. A frequency that falls between bins spreads its energy across neighboring bins — this is called <span style="color:#ffffff;">spectral leakage</span>. For example, 440 Hz with N=512 at 48kHz falls on bin 4.69 — between bin 4 (375 Hz) and bin 5 (468.75 Hz).
+      </div>
+    </div>
+
+  </div>
+</div><!-- end tab0 -->
+
+<div id="tab1" style="display:none;">
+<div class="layout">
+
+  <!-- Signal panel -->
+  <div class="panel">
+    <div class="panel-title">01 — Input Signal</div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--accent)"></span>harp A4 (real sample, 512 frames)</span>
+    </div>
+    <canvas id="signalCanvas" height="130"></canvas>
+  </div>
+
+  <!-- Test frequency panel -->
+  <div class="panel">
+    <div class="panel-title">02 — Test Frequency (Correlator)</div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--accent))"></span></span>
+      <span><span class="dot" style="background:rgba(0,229,255,0.45)"></span>test cosine</span>
+      <span><span class="dot" style="background:rgba(255,75,110,0.45)"></span>test sine</span>
+      <span><span class="dot" style="background:#00e5ff"></span>signal × cos (real)</span>
+      <span><span class="dot" style="background:#ff4b6e"></span>signal × sin (imag)</span>
+    </div>
+    <canvas id="corrCanvas" height="130"></canvas>
+    <div class="controls">
+      <div class="control-row">
+        <span class="control-label">test freq k (Hz)</span>
+        <input type="range" id="testFreq" min="1" max="16" step="1" value="3">
+        <span class="value-display" id="testFreqVal">3</span>
+      </div>
+      <div class="control-row">
+        <span class="control-label">mode</span>
+        <div style="display:flex; gap:0.5rem;">
+          <button id="btnFree" class="active" style="font-size:0.65rem; padding:0.3rem 0.7rem;">free Hz</button>
+          <button id="btnBin" style="font-size:0.65rem; padding:0.3rem 0.7rem;">bin-locked</button>
+        </div>
+        <span id="binInfo" style="font-family:IBM Plex Mono,monospace; font-size:0.65rem; color:var(--text-dim); margin-left:0.5rem;"></span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button id="btnSweep">▶ sweep k</button>
+      <button id="btnStop" style="display:none">■ stop</button>
+      <button id="btnCalc">⊞ show calculations</button>
+      <button id="btnPlot">◎ show plot</button>
+    </div>
+  </div>
+
+  <!-- Spectrum panel -->
+  <div class="result-panel full-width">
+    <div class="panel-title">03 — DFT Result — Magnitude Spectrum</div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--accent3)"></span>magnitude at each k</span>
+      <span><span class="dot" style="background:var(--accent)"></span>current k (highlighted)</span>
+    </div>
+    <canvas id="specCanvas" height="110"></canvas>
+
+    <div class="big-numbers">
+      <div class="number-block">
+        <label>Real (cos correlation)</label>
+        <span class="val real" id="realVal">0.00</span>
+      </div>
+      <div class="number-block">
+        <label>Imag (sin correlation)</label>
+        <span class="val imag" id="imagVal">0.00</span>
+      </div>
+      <div class="number-block">
+        <label>Magnitude √(r²+i²)</label>
+        <span class="val mag" id="magVal">0.00</span>
+      </div>
+    </div>
+
+    <div class="explanation" id="explanation">
+      Set a <span class="hi">test frequency k</span> and watch the correlator multiply it against the signal.
+      When k matches a frequency present in the signal, the product stays positive and the sum is large.
+      When it doesn't match, positives and negatives cancel — result near zero.
+    </div>
+  </div>
+
+</div>
+
+</div><!-- end tab1 layout -->
+</div><!-- end tab1 -->
+
+<!-- TAB 2 -->
+<div id="tab2" style="display:none; max-width:1100px;">
+  <div style="margin-bottom:1rem; font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.1em; color:#888899;">
+    full DFT — all 256 bins — frame size 512 — 48000 Hz — bin width 93.75 Hz
+  </div>
+
+  <!-- Reconstruction comparison -->
+  <div class="panel" style="grid-column:1/-1; margin-bottom:1.5rem;">
+    <div id="resynthTitle" class="panel-title">resynthesis — sum of all bins vs original signal</div>
+    <div class="legend">
+      <span><span class="dot" style="background:#00e5ff"></span>original harp</span>
+      <span id="resynthLegend2"><span class="dot" style="background:#b8ff57"></span>reconstructed (sum of all bins)</span>
+    </div>
+    <canvas id="resynthCanvas" height="130" style="width:100%; height:130px; background:#080810; border:1px solid #222230;"></canvas>
+    <div id="resynthError" style="font-family:IBM Plex Mono,monospace; font-size:0.7rem; color:#888899; margin-top:0.5rem;"></div>
+    <div id="resynthBack" style="display:none; margin-top:0.5rem;">
+      <button onclick="showAllBins()" style="font-size:0.65rem; padding:0.3rem 0.8rem;">← back to full resynthesis</button>
+    </div>
+  </div>
+
+  <!-- Bin table -->
+  <div style="overflow-x:auto; background:#111118; border:1px solid #222230; padding:1rem;">
+    <div style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:#ffffff; margin-bottom:0.8rem;">all bins</div>
+    <div style="display:flex; gap:0.5rem; margin-bottom:0.8rem;">
+      <button id="btnSortBin" onclick="sortBins('bin')" style="font-size:0.65rem; padding:0.3rem 0.7rem; border-color:var(--accent); color:var(--accent);">sort by bin</button>
+      <button id="btnSortMag" onclick="sortBins('mag')" style="font-size:0.65rem; padding:0.3rem 0.7rem;">sort by magnitude</button>
+    </div>
+    <table id="binTable" style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; border-collapse:collapse; width:100%;">
+    </table>
+  </div>
+
+</div><!-- end tab2 -->
+
+<!-- TAB 3 -->
+<div id="tab3" style="display:none; max-width:1100px;">
+  <div style="margin-bottom:1rem; font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.1em; color:#888899;">
+    all 256 sine waves overlaid — each colored by magnitude — original harp on top
+  </div>
+  <div style="background:#111118; border:1px solid #222230; padding:1.2rem 1.4rem;">
+    <div style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:#ffffff; margin-bottom:0.6rem;">reconstruction — all bins overlaid</div>
+    <div style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; margin-bottom:0.8rem; display:flex; gap:1.5rem; flex-wrap:wrap;">
+      <span><span style="display:inline-block;width:8px;height:8px;background:rgba(255,75,110,0.3);border-radius:50%;margin-right:5px;"></span>low magnitude</span>
+      <span><span style="display:inline-block;width:8px;height:8px;background:rgba(255,75,110,0.8);border-radius:50%;margin-right:5px;"></span>high magnitude</span>
+      <span><span style="display:inline-block;width:8px;height:8px;background:#00e5ff;border-radius:50%;margin-right:5px;"></span>original harp</span>
+    </div>
+    <canvas id="overlayCanvas" height="300" style="width:100%; display:block; height:300px; background:#080810; border:1px solid #222230;"></canvas>
+  </div>
+</div><!-- end tab3 -->
+
+<!-- TAB 4 -->
+<div id="tab4" style="display:none; max-width:1100px;">
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+
+    <!-- pfft~ -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem; grid-column:1/-1;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">pfft~</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">The spectral processing object in Max.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        <span style="color:#b8ff57;">pfft~</span> is a container that handles all the FFT machinery for you — collecting samples, running the FFT, sending bin data into a subpatch, collecting the results, running the inverse FFT, and outputting audio. You only write the processing logic that happens in between.<br><br>
+        Unlike <span style="color:#b8ff57;">fft~</span>, which gives you all 512 bins including the mirror and requires you to manage overlap and windowing yourself, <span style="color:#b8ff57;">pfft~</span> handles all of that automatically. It gives you only the useful bins (0 to N/2) and manages the overlap-add reconstruction.
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:1rem; font-family:IBM Plex Mono,monospace; font-size:0.78rem; color:#b8ff57; line-height:2.2;">
+        <span style="color:#888899;">/* basic syntax */</span><br>
+        pfft~ <span style="color:#ffffff;">subpatch-name</span> <span style="color:#00e5ff;">frame-size</span> <span style="color:#ff4b6e;">hop-divisor</span><br><br>
+        <span style="color:#888899;">/* example */</span><br>
+        pfft~ myspectral 1024 4<br>
+        <span style="color:#888899; font-size:0.65rem;">→ frame size 1024, hop size 1024÷4 = 256 samples</span>
+      </div>
+    </div>
+
+    <!-- Frame size & Hop size -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">frame size &amp; hop size</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">The time-frequency tradeoff.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        <strong style="color:#b8ff57;">Frame size</strong> — how many samples are collected before the FFT runs. Larger frame = finer frequency resolution, more latency.<br><br>
+        <strong style="color:#b8ff57;">Hop size</strong> — how many new samples arrive before the next FFT runs. Smaller hop = more frequent updates, more overlap, more CPU.<br><br>
+        The frames overlap so that resynthesis via inverse FFT reconstructs smoothly. With hop divisor 4, each new frame overlaps 75% with the previous one.
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.72rem; line-height:2; color:#888899;">
+        frame 1024 @ 48kHz = <span style="color:#ffffff;">21.3ms</span><br>
+        hop ÷4 = 256 samples = <span style="color:#ffffff;">5.3ms latency</span><br>
+        freq resolution = 48000÷1024 = <span style="color:#ffffff;">46.9 Hz/bin</span>
+      </div>
+    </div>
+
+    <!-- fftin~ / fftout~ -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">fftin~ / fftout~</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">The inlet and outlet inside the pfft~ subpatch.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        Inside a pfft~ subpatch, <span style="color:#b8ff57;">fftin~</span> gives you the FFT data bin by bin:<br>
+        — left outlet: <span style="color:#00e5ff;">real</span> (cosine correlation)<br>
+        — middle outlet: <span style="color:#ff4b6e;">imaginary</span> (sine correlation)<br>
+        — right outlet: <span style="color:#888899;">bin index</span> (0 to N/2−1), streams sample by sample<br><br>
+        <span style="color:#b8ff57;">fftout~</span> takes real and imaginary back in, runs the inverse FFT, and outputs audio.
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.72rem; line-height:2; color:#888899;">
+        bin index streams 0,1,2...N/2 once per frame<br>
+        use <span style="color:#ffffff;">== 0</span> to detect start of new frame<br>
+        multiply bin index by bin width to get Hz
+      </div>
+    </div>
+
+    <!-- cartopol~ / poltocar~ -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">cartopol~ / poltocar~</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">Convert between coordinate systems.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff;">
+        The FFT gives you (real, imaginary) — Cartesian coordinates on a 2D plane. For most audio processing you want (magnitude, phase) — polar coordinates of the same point.<br><br>
+        <span style="color:#b8ff57;">cartopol~</span>: real + imaginary → magnitude + phase<br>
+        <span style="color:#b8ff57;">poltocar~</span>: magnitude + phase → real + imaginary<br><br>
+        Magnitude tells you <em>how loud</em> that frequency is. Phase tells you <em>where in its cycle</em> the frequency sits at the start of the frame. Phase is −π to +π radians.
+      </div>
+      <div style="margin-top:1rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.72rem; line-height:2; color:#888899;">
+        magnitude = √(real² + imag²)<br>
+        phase = arctan2(imag, real)<br>
+        max magnitude (Hanning, N=1024) = <span style="color:#ffffff;">256</span>
+      </div>
+    </div>
+
+    <!-- Windowing -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem; grid-column:1/-1;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">windowing &amp; overlapping</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">Avoid spectral leakage. Reconstruct smoothly.</div>
+      <div style="font-size:0.82rem; line-height:1.9; color:#ffffff; margin-bottom:1rem;">
+        The DFT assumes the frame repeats infinitely. If the signal doesn't start and end at the same value, the discontinuity creates spurious frequencies across the whole spectrum — <span style="color:#ff4b6e;">spectral leakage</span>.<br><br>
+        A <span style="color:#b8ff57;">Hanning window</span> tapers the frame to zero at both ends, eliminating the discontinuity. Frames overlap (typically 75%) so that when the windowed frames are added back together during resynthesis, they sum to a constant — clean reconstruction.
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div>
+          <div style="font-family:IBM Plex Mono,monospace; font-size:0.65rem; color:#888899; margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.1em;">hanning window shape</div>
+          <canvas id="windowCanvas" height="100" style="width:100%; background:#080810; border:1px solid #222230; display:block;"></canvas>
+        </div>
+        <div>
+          <div style="font-family:IBM Plex Mono,monospace; font-size:0.65rem; color:#888899; margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.1em;">overlapping frames (hop = frame/4)</div>
+          <canvas id="overlapCanvas" height="100" style="width:100%; background:#080810; border:1px solid #222230; display:block;"></canvas>
+        </div>
+      </div>
+      <div style="margin-top:0.8rem; background:#080810; border:1px solid #222230; padding:0.8rem; font-family:IBM Plex Mono,monospace; font-size:0.72rem; line-height:2; color:#888899;">
+        no window → spectral leakage &nbsp;·&nbsp;
+        Hanning → clean spectrum &nbsp;·&nbsp;
+        pfft~ default = <span style="color:#ffffff;">Hanning</span> &nbsp;·&nbsp;
+        overlap-add → sum of windows = constant
+      </div>
+    </div>
+
+    <!-- Signal flow -->
+    <div style="background:#111118; border:1px solid #222230; padding:1.4rem;">
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1rem; letter-spacing:0.1em; text-transform:uppercase; color:#00e5ff; margin-bottom:0.6rem;">signal flow inside pfft~</div>
+      <div style="font-family:IBM Plex Mono,monospace; font-size:1.4rem; font-weight:600; color:#ffffff; margin-bottom:0.8rem;">What happens at each step.</div>
+      <div style="background:#080810; border:1px solid #222230; padding:1rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; line-height:2.4; color:#ffffff;">
+        <span style="color:#888899;">audio in</span><br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#b8ff57;">collect N samples</span> (frame)<br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#b8ff57;">apply window</span> (Hanning)<br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#b8ff57;">FFT</span> → real + imaginary per bin<br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#00e5ff;">fftin~</span> → your subpatch → <span style="color:#00e5ff;">fftout~</span><br>
+        <span style="color:#888899; font-size:0.65rem;">&nbsp;&nbsp;&nbsp;(cartopol~ · process · poltocar~)</span><br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#b8ff57;">inverse FFT</span> (IFFT)<br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#b8ff57;">overlap-add</span> reconstruction<br>
+        &nbsp;&nbsp;↓<br>
+        <span style="color:#888899;">audio out</span>
+      </div>
+    </div>
+
+  </div>
+</div><!-- end tab4 -->
+
+<!-- Calculation panel -->
+<div id="calcPanel" style="display:none; max-width:1100px; margin-top:1.5rem; background:#111118; border:1px solid #222230; padding:1.2rem 1.4rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
+    <span style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:#ffffff;" id="calcTitle">DFT Calculation</span>
+    <button id="btnCloseCalc" style="font-size:0.65rem;">✕ close</button>
+  </div>
+  <div id="calcTableSection" style="overflow-x:auto;">
+    <table id="calcTable" style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; border-collapse:collapse; width:100%; white-space:nowrap;">
+    </table>
+  </div>
+  <div id="calcSummary" style="margin-top:1rem; font-family:IBM Plex Mono,monospace; font-size:0.75rem; line-height:2; border-top:1px solid #222230; padding-top:0.8rem; color:#ffffff;"></div>
+
+  <!-- Cartopol visualization -->
+  <div id="cartopolSection" style="margin-top:1.5rem; border-top:1px solid #222230; padding-top:1rem; display:none;">
+    <div style="font-family:IBM Plex Mono,monospace; font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase; color:#ffffff; margin-bottom:0.8rem;">cartopol — complex plane</div>
+    <div style="display:flex; gap:2rem; align-items:flex-start; flex-wrap:wrap;">
+      <canvas id="cartopolCanvas" style="background:#080810; border:1px solid #222230; flex-shrink:0; width:380px; height:380px;"></canvas>
+      <div id="cartopolLabels" style="font-family:IBM Plex Mono,monospace; font-size:0.78rem; line-height:2.2; color:#ffffff; padding-top:0.5rem;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+  // Real harp A4 sample data (DaveHarp, 48kHz, 2048-point DFT)
+  const HARP_FREQS = [0.0, 23.4375, 46.875, 70.3125, 93.75, 117.1875, 140.625, 164.0625, 187.5, 210.9375, 234.375, 257.8125, 281.25, 304.6875, 328.125, 351.5625, 375.0, 398.4375, 421.875, 445.3125, 468.75, 492.1875, 515.625, 539.0625, 562.5, 585.9375, 609.375, 632.8125, 656.25, 679.6875, 703.125, 726.5625, 750.0, 773.4375, 796.875, 820.3125, 843.75, 867.1875, 890.625, 914.0625, 937.5, 960.9375, 984.375, 1007.8125, 1031.25, 1054.6875, 1078.125, 1101.5625, 1125.0, 1148.4375, 1171.875, 1195.3125, 1218.75, 1242.1875, 1265.625, 1289.0625, 1312.5, 1335.9375, 1359.375, 1382.8125, 1406.25, 1429.6875, 1453.125, 1476.5625, 1500.0, 1523.4375, 1546.875, 1570.3125, 1593.75, 1617.1875, 1640.625, 1664.0625, 1687.5, 1710.9375, 1734.375, 1757.8125, 1781.25, 1804.6875, 1828.125, 1851.5625, 1875.0, 1898.4375, 1921.875, 1945.3125, 1968.75, 1992.1875, 2015.625, 2039.0625, 2062.5, 2085.9375, 2109.375, 2132.8125, 2156.25, 2179.6875, 2203.125, 2226.5625, 2250.0, 2273.4375, 2296.875, 2320.3125, 2343.75, 2367.1875, 2390.625, 2414.0625, 2437.5, 2460.9375, 2484.375, 2507.8125, 2531.25, 2554.6875, 2578.125, 2601.5625, 2625.0, 2648.4375, 2671.875, 2695.3125, 2718.75, 2742.1875, 2765.625, 2789.0625, 2812.5, 2835.9375, 2859.375, 2882.8125, 2906.25, 2929.6875, 2953.125, 2976.5625, 3000.0, 3023.4375, 3046.875, 3070.3125, 3093.75, 3117.1875, 3140.625, 3164.0625, 3187.5, 3210.9375, 3234.375, 3257.8125, 3281.25, 3304.6875, 3328.125, 3351.5625, 3375.0, 3398.4375, 3421.875, 3445.3125, 3468.75, 3492.1875, 3515.625, 3539.0625, 3562.5, 3585.9375, 3609.375, 3632.8125, 3656.25, 3679.6875, 3703.125, 3726.5625, 3750.0, 3773.4375, 3796.875, 3820.3125, 3843.75, 3867.1875, 3890.625, 3914.0625, 3937.5, 3960.9375, 3984.375, 4007.8125, 4031.25, 4054.6875, 4078.125, 4101.5625, 4125.0, 4148.4375, 4171.875, 4195.3125, 4218.75, 4242.1875, 4265.625, 4289.0625, 4312.5, 4335.9375, 4359.375, 4382.8125, 4406.25, 4429.6875, 4453.125, 4476.5625, 4500.0, 4523.4375, 4546.875, 4570.3125, 4593.75, 4617.1875, 4640.625, 4664.0625, 4687.5, 4710.9375, 4734.375, 4757.8125, 4781.25, 4804.6875, 4828.125, 4851.5625, 4875.0, 4898.4375, 4921.875, 4945.3125, 4968.75, 4992.1875, 5015.625, 5039.0625, 5062.5, 5085.9375, 5109.375, 5132.8125, 5156.25, 5179.6875, 5203.125, 5226.5625, 5250.0, 5273.4375, 5296.875, 5320.3125, 5343.75, 5367.1875, 5390.625, 5414.0625, 5437.5, 5460.9375, 5484.375, 5507.8125, 5531.25, 5554.6875, 5578.125, 5601.5625, 5625.0, 5648.4375, 5671.875, 5695.3125, 5718.75, 5742.1875, 5765.625, 5789.0625, 5812.5, 5835.9375, 5859.375, 5882.8125, 5906.25, 5929.6875, 5953.125, 5976.5625, 6000.0];
+  const HARP_SPEC  = [0.09458086757549128, 0.2103376557388476, 0.14507736233362983, 0.06570122014278934, 0.05952629362355241, 0.05436118263804337, 0.0526433062648485, 0.05616655002228639, 0.07087603804296237, 0.22149292858636732, 0.12770598345691062, 0.04966772546537646, 0.05316092423949773, 0.031133665740577254, 0.03976499472889813, 0.0491508277488518, 0.04062784924726007, 0.13640091792353076, 0.2976582096908565, 1.0, 0.15874501799839694, 0.08359603900292521, 0.05872186462291574, 0.04086418818286404, 0.035198082567829796, 0.038221321929444496, 0.029478323237399566, 0.02917628691469571, 0.2730675075797779, 0.07497424442802444, 0.036737408468923476, 0.03563945060421236, 0.03023331012034507, 0.026530889662492937, 0.025790667262109677, 0.02625803272991712, 0.02750620606774667, 0.05576468317225512, 0.13835224960098436, 0.03385799247768957, 0.013895343670569169, 0.012196664426103926, 0.011036312990085341, 0.009872290324443254, 0.010906357884020477, 0.012663431085309733, 0.01496178429835325, 0.062218181763117775, 0.01029299040692095, 0.012894044942359191, 0.0056670268680568785, 0.007836413250239914, 0.006892257466354414, 0.006121529439876237, 0.007351208770734275, 0.010574685426935026, 0.027099358768656802, 0.01342065432833929, 0.00700739106210533, 0.007440792184326737, 0.0068931378481430555, 0.006035416904750617, 0.005905999262840118, 0.0070372407442246074, 0.00571805497365465, 0.008520887297547894, 0.007261480928516507, 0.0015094902418520033, 0.003686764008037967, 0.004706555902171883, 0.00662903374376149, 0.007049425298130482, 0.01030184002471564, 0.011710344095389836, 0.023110317184774003, 0.07611983303715646, 0.04158455450454064, 0.012799743910034236, 0.005540204677212802, 0.003469465414837268, 0.004391259259723534, 0.005872473127259632, 0.011739004225023166, 0.014567915689900221, 0.04331338756343001, 0.029187313953927038, 0.09089324030156341, 0.041548718518484525, 0.027086229646272757, 0.02284648752749102, 0.021138204670258783, 0.019177391511309115, 0.018979897131711818, 0.025712861456155412, 0.03885304913030376, 0.026032551443796063, 0.00585404625563067, 0.005641117664181968, 0.004366398491384058, 0.005097292586036164, 0.005770544984570075, 0.007141150581185785, 0.009086235862125019, 0.009273945585988212, 0.09119824659353738, 0.011818006540808496, 0.008565089321966205, 0.005331365888079541, 0.005213458084429867, 0.00466861201760675, 0.0038530223856062663, 0.004100063434563227, 0.004775084587385558, 0.004550531381278896, 0.021431514520907, 0.0066858154792987495, 0.0057376631090638635, 0.005551266263802773, 0.004705450151990986, 0.0046748181391647655, 0.0047105217077568875, 0.004247122586465911, 0.004003763619057544, 0.009436797501995968, 0.006989649597214265, 0.004419441500688228, 0.003885787105040429, 0.003780361189224036, 0.003908621154922726, 0.0039012240905522935, 0.004018607253073167, 0.00288698829132447, 0.004822894270365228, 0.00837372810659435, 0.0029719252125324997, 0.0037812671090341893, 0.0034060550776423234, 0.003560817331669742, 0.004058377172460625, 0.0038630069913942397, 0.004094154052472979, 0.006382745951096391, 0.009091390397551403, 0.011575267322109593, 0.0021380969146254786, 0.0022921011772486064, 0.0030329013289576274, 0.003314248580182633, 0.003669102696534205, 0.004117369361466349, 0.005885288319757214, 0.003689891374904511, 0.010179757814993529, 0.020028482989423866, 0.0038078928544171046, 0.0023744494518846814, 0.0011332734076068952, 0.00032209847562119867, 0.0004091754267320217, 0.002672063951844674, 0.007880031422816632, 0.007045785822679799, 0.016394590807612765, 0.029029468357804334, 0.0074786085928295115, 0.005567176665482136, 0.005874592828079798, 0.00519332199520196, 0.0028776859376710177, 0.0016793749594560025, 0.011088262505881755, 0.00488007392157054, 0.004426009722383405, 0.002033912293464583, 0.006288762733192686, 0.006969394016809938, 0.002001288360526457, 0.0025094717513600845, 0.002742613653537538, 0.004326763653186017, 0.006534401143791226, 0.002783453599338292, 0.005413242628858886, 0.003046899924098179, 0.0040899565477763924, 0.0015432549441478155, 0.0014330178948870685, 0.0025574917320308607, 0.00419920111007672, 0.015201970594298503, 0.00569937335665225, 0.004019195782123968, 0.004637366045042077, 0.0026497508925034732, 0.002941443460210326, 0.0029826038123564247, 0.002775145622840566, 0.0028757377719567283, 0.0024809534749200605, 0.003154125683727032, 0.0029041833162437494, 0.00285065401501944, 0.0029048027926993347, 0.00280049676354833, 0.002412278976495456, 0.0024259698870053503, 0.002569940003772068, 0.0024305712630626536, 0.0046378903150254384, 0.0028825540712410654, 0.003062155822763312, 0.0023392017858691735, 0.0025000824458594395, 0.0007657853174498342, 0.002415036726297044, 0.002134132650549905, 0.0020633801948677817, 0.0025119528654301954, 0.0031866077114823268, 0.002380974712815798, 0.0021979211060274926, 0.0024041899846693085, 0.0015821075482682532, 0.0016560112946502096, 0.002997733208149697, 0.00203914226568997, 0.002520837542367714, 0.0014168868435244085, 0.0015546900805415611, 0.0018411536792521744, 0.001541930640049384, 0.0013383364319138498, 0.001363205086941632, 0.001215936696301237, 0.0012674055031147824, 0.002172809762603424, 0.002142750290588326, 0.0030684661304137455, 0.0019431106930658303, 0.001757932952788317, 0.0017971821866429884, 0.001878769684231046, 0.0018529548373513289, 0.0017967726502551736, 0.0019581826812174272, 0.0017005553694166252, 0.0015712728232597502, 0.0015303406996877243, 0.001637133680112385, 0.002022101669814414, 0.0017545354862382122, 0.0018835012691887458, 0.001730553022461049, 0.0018169287821564338, 0.00179919054921232, 0.0017321662945572445, 0.0017675552436273916];
+  const HARP_WAVE  = [-0.17856356713176666, -0.15119724641537907, -0.12166783297577471, -0.09211038431254018, -0.06251329209089107, -0.035770755100275206, -0.016232175456694888, -0.008307844277474245, -0.013583503899195848, -0.028193578838662765, -0.05172148319474515, -0.08034325626932212, -0.10783113596316872, -0.1309755272209975, -0.1495287125590136, -0.16449623659976542, -0.17537631264530953, -0.1861814820777167, -0.19907790397278832, -0.21230001631737624, -0.2280897609011572, -0.24818400743809527, -0.26674288743091124, -0.2789053559323519, -0.2858440737808237, -0.28906023959164945, -0.2880579803468702, -0.2828440858272088, -0.2732503446908843, -0.26404646838316703, -0.26148956837801995, -0.26608099332301727, -0.27274680579146393, -0.27588127520842987, -0.27615812304177795, -0.27831157865687184, -0.28600702851817417, -0.3024967775919714, -0.331090077392549, -0.3723263869496034, -0.42168239815055136, -0.47737108451415283, -0.5358396385208353, -0.5882635354826274, -0.6309655615750978, -0.6663280537312583, -0.6961500848175027, -0.7209794368205428, -0.7396327166679261, -0.7453310948959466, -0.7346912894779206, -0.7082118017340224, -0.6687373307619776, -0.6217708843251342, -0.5710908658832136, -0.5205819061104741, -0.47392954178836255, -0.43395153191689745, -0.40579584443517236, -0.39150401308894506, -0.3877389701654845, -0.3889602545948746, -0.3931309321602344, -0.40103423692173246, -0.4114937846128237, -0.4201687150997057, -0.42552103353604115, -0.42657870615252697, -0.4237388256088626, -0.4183043727282982, -0.409098744219104, -0.39239413143920354, -0.36137096624055315, -0.3148456365255159, -0.25624763863472844, -0.18778759375646809, -0.11486228243954631, -0.04243569146798345, 0.02589534757654109, 0.08330075333712247, 0.12471009279001946, 0.14772942066743544, 0.1546488642996615, 0.15022630777199916, 0.13789869428136195, 0.12164264507954448, 0.10307106162602107, 0.08295491257062193, 0.06652627152333111, 0.05642680123574009, 0.05599006501762605, 0.062661353115688, 0.07203541199184789, 0.08378282776845096, 0.09550439857326995, 0.10750325526180628, 0.1218813825307703, 0.1380287952410208, 0.15741931385980418, 0.17968344290068194, 0.2016814563422575, 0.219564643640549, 0.22916977408647332, 0.2316857163820982, 0.22966345685258618, 0.22468939491007373, 0.21764992547668094, 0.20897630914090656, 0.1992088810331856, 0.1841105989572211, 0.16041382618380373, 0.1340269860929959, 0.11159092228219862, 0.09498158545760384, 0.0788289161429227, 0.05989769333626827, 0.03944884502544525, 0.02014089890126016, 0.001613996585397372, -0.016730238726499966, -0.03451267443987047, -0.0533895790007414, -0.07738904457929095, -0.10804512356853353, -0.1431732587771605, -0.1824659388459782, -0.22410788304493193, -0.2649113988371953, -0.2992727268744997, -0.3254720814072806, -0.34684587307271525, -0.367159801869818, -0.3893580043301279, -0.4159520422455776, -0.45011909494413216, -0.4958169475117096, -0.5545505219917712, -0.6207423420582016, -0.6832764415416307, -0.7335679093060515, -0.7665583587128766, -0.7828678500597391, -0.7867005717652444, -0.7823984790891181, -0.773650394190576, -0.7593287754192416, -0.7414002499077357, -0.7230893064238991, -0.7065559713383643, -0.6915912946250125, -0.6767317500002737, -0.6578500268853414, -0.6338494661808688, -0.6074380952693845, -0.5793235845223663, -0.5530346486890795, -0.5320653965396211, -0.518952577762154, -0.5155988641353926, -0.5248307756667401, -0.5404109131488484, -0.5499757429608043, -0.5489607802553177, -0.5374672146676786, -0.5132517902571027, -0.4714771167962748, -0.4124165377155892, -0.3404807821827393, -0.2572809994557224, -0.1680838691236912, -0.08155118016245098, -0.0028243297555569425, 0.06601572381800322, 0.12463890960502093, 0.17221818850840565, 0.2071421922449753, 0.23027212784061976, 0.2480206146503756, 0.2616216405643403, 0.27342512678820374, 0.28561234513550543, 0.2956351566084826, 0.3026739689663216, 0.30860648511669114, 0.3124972484961183, 0.3120635786305888, 0.3068317240457894, 0.2983429649658266, 0.2912973628272647, 0.2914484902046462, 0.3065145755784729, 0.3387699764657439, 0.38556295495637566, 0.44069049879700417, 0.4992514814315924, 0.552803577119315, 0.5902956511454469, 0.6049418652403746, 0.5952302885547295, 0.5633947589463575, 0.512835642406342, 0.4497119271259406, 0.37686305559844796, 0.29839465490939476, 0.22263888113174693, 0.15611458083507732, 0.09884650386524695, 0.05156991776699444, 0.014538015653729945, -0.014608322737990028, -0.03908745347083734, -0.059457452715200455, -0.0749703494656333, -0.08678128254577352, -0.09471130837979405, -0.09562902390331353, -0.0859855640500823, -0.06565170396117997, -0.03528495724080834, -0.0031763032272265827, 0.02264085235840843, 0.03416880490003143, 0.0284062522929199, 0.009000839961582983, -0.020622097231850205, -0.05447857221862656, -0.08545377090184715, -0.10554911256470825, -0.11214242769704874, -0.10879002822139504, -0.10011597383525145, -0.09359581311457098, -0.09716000994374338, -0.11126786013489762, -0.13138181893845063, -0.15329003205433578, -0.17388146576034044, -0.19098207607401738, -0.2033199837483313, -0.20860484242780655, -0.20768668885391786, -0.20625557829767055, -0.20620936398371767, -0.207539722955044, -0.21386166588365163, -0.22446029456697078, -0.2353690629116989, -0.24355271990949878, -0.24688234076595297, -0.24536646746326127, -0.23920660317126566, -0.22937412458371526, -0.22011461587910686, -0.2163900926147993, -0.22292908950135631, -0.23956120494515062, -0.2627340694769788, -0.29482761075282243, -0.33424951568056055, -0.37755408005589525, -0.4198791638056502, -0.45742117557387335, -0.48986953764878655, -0.5112104755365295, -0.5212643885857215, -0.5218870771855701, -0.5110411690688254, -0.4928793817357089, -0.47002936032599707, -0.44441348888501947, -0.41785296182281517, -0.3875775486044263, -0.3542263647185472, -0.32097067581315836, -0.29233357097565865, -0.26929540693236614, -0.2520237379495081, -0.2443438388763132, -0.24533186148409275, -0.2518522412299578, -0.2620500538254391, -0.2729110746799221, -0.2851094633116389, -0.29720972866065004, -0.30691363946483385, -0.31200926038480536, -0.30831978115003555, -0.2954032089379797, -0.27260268721999, -0.23947140461946018, -0.19476288881076992, -0.13952977483115897, -0.08092016860558711, -0.024851911597054986, 0.024868557511085413, 0.06615655701170799, 0.09704064121813047, 0.11665719382743225, 0.12467395363455867, 0.11922811144439444, 0.10445792909497699, 0.08854027380338328, 0.07874262022018602, 0.07454368840601136, 0.0735674931582008, 0.0761830919128236, 0.08492307287953506, 0.10008925276272893, 0.11451534654712273, 0.12498628354781374, 0.1325450616939189, 0.13817576113989466, 0.14592881462474963, 0.15874507330225365, 0.17721568614567146, 0.1973381869314243, 0.2151225938714563, 0.22946830541309793, 0.23815966278882578, 0.2414700094290342, 0.23821814251311688, 0.22719197666943733, 0.20925512820091619, 0.18751184104904303, 0.16650141216487777, 0.15038751030787276, 0.1387270475295602, 0.13104868163265754, 0.12819193614977817, 0.12921982134115692, 0.13214928318532707, 0.13303896348521635, 0.12804080877239668, 0.11586957926357162, 0.09679204763359715, 0.07070242471830623, 0.040402480679240904, 0.007005520529778117, -0.027203365979037098, -0.05895435186614933, -0.08789152120656593, -0.11347891937354417, -0.13841909811999734, -0.16642935287914082, -0.19836694822354148, -0.23059869439087455, -0.2612416318690405, -0.2926257505719295, -0.3239671593638194, -0.3563559465885185, -0.39112290926772214, -0.4297455912968153, -0.471468574814075, -0.5126323870350232, -0.5523451574079246, -0.5837730811477357, -0.6054574505249486, -0.6192485902991556, -0.6275424169648147, -0.632639790086263, -0.6355867739452021, -0.6371646313751387, -0.6347573255710808, -0.6254728479954268, -0.6087375716896808, -0.5876793953152704, -0.5622753212278114, -0.5328002260339905, -0.4993154367854988, -0.465200293055697, -0.43664203728465717, -0.41966232887288546, -0.41652961165739644, -0.4229124435873259, -0.4344550708163178, -0.4467507066300018, -0.45403855062274334, -0.4518537744062501, -0.43664225630984177, -0.4053656789725967, -0.3609740926060383, -0.30859597190782984, -0.2502956292429285, -0.18767786213897805, -0.12185071900492478, -0.0527881358438, 0.016112587705897363, 0.07952366402850831, 0.13637581217276268, 0.19003523020094465, 0.24448445304483335, 0.2986960335634193, 0.34829888614742366, 0.38841860531333194, 0.41791231764784476, 0.43748221789282443, 0.44773522483482764, 0.4500582059428103, 0.4448745368986253, 0.43510601366498125, 0.42495003487976063, 0.4185634795216928, 0.4206236304081425, 0.43342302414643147, 0.45352406046409244, 0.4787314499357709, 0.5095697578786097, 0.5476558282054061, 0.5914705022356995, 0.6389209943305331, 0.6869122596061709, 0.7308360081784004, 0.7663351720497581, 0.7866854590275063, 0.787183741322496, 0.7664819189234474, 0.7296138476482719, 0.6803574929063219, 0.6220256106148365, 0.5596857864701573, 0.49637261440506736, 0.4341495306837857, 0.37488613428215045, 0.3195321184006343, 0.27001074318530516, 0.2281379464417716, 0.1919698796566123, 0.16224049622345826, 0.13931359697394805, 0.12232972708366871, 0.11250031484870288, 0.10889384615890058, 0.11263238703502322, 0.12286699586151914, 0.1349249893499004, 0.14242791607392977, 0.1403318450572039, 0.13012636658026122, 0.11297778975115454, 0.08980645839561863, 0.0635370158037622, 0.034116238855724824, 0.004263325218450243, -0.02210051722797346, -0.0421684807427582, -0.05530648741645558, -0.06397134274484552, -0.07017983062782474, -0.07469459675820825, -0.07902516270833401, -0.08880660842787008, -0.10569082185915148, -0.1283113048753911, -0.15104699513873604, -0.16867896055027887, -0.18102738143345412, -0.18836034461422546, -0.19388525489603423, -0.20214294240623257, -0.21219904570727066, -0.22375503347252385, -0.24050892691896178, -0.26028646303895253, -0.27846861971423786, -0.2887630224161325, -0.2902622498047938, -0.2850084927015333, -0.2763484559272048, -0.2683998129524923, -0.2637536317113423, -0.2622554994486041, -0.2649473189674715, -0.27661829495464535, -0.29790841899955867, -0.32885492538359523, -0.3638558069599633, -0.3971502633230282, -0.42552672819084103, -0.4467982350950624, -0.46227893514335744, -0.4702878100438379, -0.4672037164193325, -0.45631268911455786, -0.44212358057991297, -0.4279850668629132, -0.4096896741671841, -0.3828288635768784, -0.3493429792024636, -0.3127213112599752, -0.2761127848285635, -0.2415488584954941, -0.2113179073895812, -0.18624259010422314, -0.16397386153446855, -0.14306549838633195, -0.12913659177100478, -0.12189496209221617, -0.11772932210610237, -0.11531588359687539, -0.11645569065759026, -0.11986284642939668, -0.12130841264782831, -0.11572414654099002, -0.1001251728930051, -0.07613709662405532, -0.04447766326411042, -0.0039039048905038344, 0.0450160271678839, 0.09719373982217346, 0.14790858326844714, 0.19344216694756647, 0.22940829251251454];
+const N = 128; // samples per frame
+
+// ── Constants ────────────────────────────────────────────
+const HARP_N = HARP_WAVE.length; // 512 samples
+
+function correlate(signal, kNorm) {
+  const N = signal.length;
+  let re = 0, im = 0;
+  const cosArr = new Float32Array(N);
+  const sinArr = new Float32Array(N);
+  const prodCos = new Float32Array(N);
+  const prodSin = new Float32Array(N);
+  for (let n = 0; n < N; n++) {
+    cosArr[n] = Math.cos(2 * Math.PI * kNorm * n / N);
+    sinArr[n] = Math.sin(2 * Math.PI * kNorm * n / N);
+    const prodSinVal = signal[n] * sinArr[n];
+    prodCos[n] = signal[n] * cosArr[n];
+    prodSin[n] = prodSinVal;
+    re += prodCos[n];
+    im -= prodSinVal;
+  }
+  return { re, im, cosArr, sinArr, prodCos, prodSin };
+}
+
+// ── Draw helpers ─────────────────────────────────────────
+function drawWave(canvas, arrays, colors, yRange) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#080810';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#1a1a2e';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  arrays.forEach((arr, i) => {
+    ctx.strokeStyle = colors[i];
+    ctx.lineWidth = i >= 2 ? 2 : 1;
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (let n = 0; n < arr.length; n++) {
+      const x = (n / (arr.length - 1)) * W;
+      const y = H/2 - (arr[n] / yRange) * (H/2 - 8);
+      n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawSpectrumHarp(canvas, currentHz) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#080810'; ctx.fillRect(0, 0, W, H);
+  const maxMag = Math.max(...HARP_SPEC, 0.01);
+  const n = HARP_SPEC.length;
+  const barW = W / n;
+
+  // find closest bin to currentHz
+  let closestIdx = 0;
+  let closestDist = Infinity;
+  HARP_FREQS.forEach((f, i) => {
+    const d = Math.abs(f - currentHz);
+    if (d < closestDist) { closestDist = d; closestIdx = i; }
+  });
+
+  for (let i = 0; i < n; i++) {
+    const barH = (HARP_SPEC[i] / maxMag) * (H - 22);
+    const x = i * barW;
+    const isCurrent = i === closestIdx;
+    if (isCurrent) { ctx.fillStyle = 'rgba(0,229,255,0.12)'; ctx.fillRect(x, 0, barW, H); }
+    ctx.fillStyle = isCurrent ? 'rgba(0,229,255,0.9)' : 'rgba(184,255,87,0.45)';
+    ctx.fillRect(x + 0.5, H - barH - 16, Math.max(barW - 1, 1), barH);
+  }
+
+  // Hz labels at key harmonics
+  const labelFreqs = [440, 880, 1320, 1760, 2200, 2640, 3000, 4000, 5000];
+  const maxFreq = HARP_FREQS[HARP_FREQS.length - 1];
+  ctx.font = '9px IBM Plex Mono'; ctx.textAlign = 'center';
+  labelFreqs.forEach(f => {
+    if (f > maxFreq) return;
+    const x = (f / maxFreq) * W;
+    const isCur = Math.abs(f - currentHz) < 30;
+    ctx.fillStyle = isCur ? '#00e5ff' : '#333350';
+    ctx.fillText(f + 'Hz', x, H - 2);
+    ctx.strokeStyle = isCur ? 'rgba(0,229,255,0.3)' : '#1a1a2e';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, H - 14); ctx.lineTo(x, H - 18); ctx.stroke();
+  });
+
+  // current Hz label
+  const cx = (currentHz / maxFreq) * W;
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = 'bold 10px IBM Plex Mono';
+  ctx.fillText(Math.round(currentHz) + ' Hz', Math.min(Math.max(cx, 30), W - 30), 14);
+}
+
+function resizeCanvas(canvas) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = Math.floor(rect.width - 2);
+}
+
+function updateExplanation(info) {
+  const el = document.getElementById('explanation');
+  const { hz, mag } = info;
+  const isHarmonic = [440,880,1320,1760,2200,2640,3080,3520].some(h => Math.abs(hz - h) < 30);
+  if (isHarmonic) {
+    el.innerHTML = `<span class="hi3">Harmonic found!</span> ${Math.round(hz)} Hz is a real partial of the harp's A4. The signal and test wave genuinely correlate here — the product stays on one side and the sum is large. Magnitude: <span class="hi3">${mag.toFixed(3)}</span>`;
+  } else if (mag > 0.05) {
+    el.innerHTML = `${Math.round(hz)} Hz has some energy (${mag.toFixed(3)}) — possibly noise, inharmonicity, or a nearby partial leaking into this bin.`;
+  } else {
+    el.innerHTML = `${Math.round(hz)} Hz is <span class="hi2">not present</span> in the harp. The test wave and signal disagree — the product oscillates ± and cancels out. Magnitude ≈ ${mag.toFixed(3)}.`;
+  }
+}
+
+// ── Render ────────────────────────────────────────────────
+const SRATE = 48000;
+
+// Init slider for harp
+const testSlider = document.getElementById('testFreq');
+testSlider.min = 0;
+testSlider.max = HARP_FREQS.length - 1;
+testSlider.step = 1;
+testSlider.value = Math.round(HARP_FREQS.length * 440 / 6000);
+
+function render() {
+  const sC = document.getElementById('signalCanvas');
+  const cC = document.getElementById('corrCanvas');
+  const spC = document.getElementById('specCanvas');
+  resizeCanvas(sC); resizeCanvas(cC); resizeCanvas(spC);
+
+  const idx = Math.min(Math.round(+testSlider.value), HARP_FREQS.length - 1);
+  let hz = HARP_FREQS[idx];
+  if (binLocked) {
+    const bin = Math.round(hz / BIN_WIDTH);
+    hz = bin * BIN_WIDTH;
+  }
+  updateBinInfo(hz);
+  const binMag = HARP_SPEC[idx];
+  const kNorm = hz * HARP_N / SRATE;
+  const harpSignal = new Float32Array(HARP_WAVE);
+  const { re, im, cosArr, sinArr, prodCos, prodSin } = correlate(harpSignal, kNorm);
+  const mag = Math.sqrt(re * re + im * im);
+
+  drawWave(sC, [harpSignal], ['rgba(0,229,255,0.9)'], 1);
+  drawWave(cC, [cosArr, sinArr, prodCos, prodSin],
+    ['rgba(0,229,255,0.45)', 'rgba(255,75,110,0.45)', '#00e5ff', '#ff4b6e'], 1);
+  drawSpectrumHarp(spC, hz);
+
+  document.getElementById('realVal').textContent = re.toFixed(4);
+  document.getElementById('imagVal').textContent = im.toFixed(4);
+  document.getElementById('magVal').textContent = mag.toFixed(4);
+  document.getElementById('testFreqVal').textContent = Math.round(hz) + ' Hz';
+  updateExplanation({ hz, mag, binMag });
+}
+
+// ── Bin-lock mode ─────────────────────────────────────────
+const SRATE_VAL = 48000;
+const FRAME_SIZE = 512;
+const BIN_WIDTH = SRATE_VAL / FRAME_SIZE; // 93.75 Hz
+let binLocked = false;
+
+function snapToBin(hz) {
+  const bin = Math.round(hz / BIN_WIDTH);
+  return { bin, hz: bin * BIN_WIDTH };
+}
+
+function updateBinInfo(hz) {
+  const { bin, hz: snappedHz } = snapToBin(hz);
+  const el = document.getElementById('binInfo');
+  if (binLocked) {
+    el.textContent = `bin ${bin} = ${snappedHz.toFixed(2)} Hz`;
+    el.style.color = 'var(--accent)';
+  } else {
+    el.textContent = `≈ bin ${(hz / BIN_WIDTH).toFixed(2)}`;
+    el.style.color = 'var(--text-dim)';
+  }
+}
+
+document.getElementById('btnFree').addEventListener('click', () => {
+  binLocked = false;
+  document.getElementById('btnFree').style.borderColor = 'var(--accent)';
+  document.getElementById('btnFree').style.color = 'var(--accent)';
+  document.getElementById('btnBin').style.borderColor = '';
+  document.getElementById('btnBin').style.color = '#ffffff';
+  render();
+});
+
+document.getElementById('btnBin').addEventListener('click', () => {
+  binLocked = true;
+  document.getElementById('btnBin').style.borderColor = 'var(--accent)';
+  document.getElementById('btnBin').style.color = 'var(--accent)';
+  document.getElementById('btnFree').style.borderColor = '';
+  document.getElementById('btnFree').style.color = '#ffffff';
+  render();
+});
+
+// ── Controls ──────────────────────────────────────────────
+testSlider.addEventListener('input', render);
+
+// ── Sweep ─────────────────────────────────────────────────
+let sweepInterval = null;
+document.getElementById('btnSweep').addEventListener('click', () => {
+  if (sweepInterval) return;
+  document.getElementById('btnSweep').style.display = 'none';
+  document.getElementById('btnStop').style.display = '';
+  let k = +testSlider.min;
+  const kMax = +testSlider.max;
+  sweepInterval = setInterval(() => {
+    testSlider.value = k;
+    render();
+    k++;
+    if (k > kMax) k = +testSlider.min;
+  }, 40);
+});
+
+document.getElementById('btnStop').addEventListener('click', () => {
+  clearInterval(sweepInterval);
+  sweepInterval = null;
+  document.getElementById('btnStop').style.display = 'none';
+  document.getElementById('btnSweep').style.display = '';
+});
+
+window.addEventListener('resize', render);
+render();
+
+// ── Calculation table ─────────────────────────────────────
+function showCalculation() {
+  const idx = Math.min(Math.round(+testSlider.value), HARP_FREQS.length - 1);
+  let hz = HARP_FREQS[idx];
+  if (binLocked) {
+    const bin = Math.round(hz / BIN_WIDTH);
+    hz = bin * BIN_WIDTH;
+  }
+
+  const N = HARP_N;
+  const kNorm = hz * N / 48000;
+  const signal = new Float32Array(HARP_WAVE);
+
+  let runRe = 0, runIm = 0;
+  const rows = [];
+  for (let n = 0; n < N; n++) {
+    const s = signal[n];
+    const c = Math.cos(2 * Math.PI * kNorm * n / N);
+    const si = Math.sin(2 * Math.PI * kNorm * n / N);
+    const prodCos = s * c;
+    const prodSin = s * si;
+    runRe += prodCos;
+    runIm -= prodSin;
+    rows.push({ n, s, c, si, prodCos, prodSin, runRe, runIm });
+  }
+
+  const re = runRe;
+  const im = runIm;
+  const mag = Math.sqrt(re * re + im * im);
+  const phase = Math.atan2(im, re);
+
+  // Title
+  document.getElementById('calcTitle').textContent =
+    `DFT Correlation at ${Math.round(hz)} Hz — all ${N} samples`;
+
+  // Table
+  const table = document.getElementById('calcTable');
+  const cols = ['n', 'signal[n]', 'cos[n]', 'sin[n]', 'sig × cos', 'sig × sin', 'running real', 'running imag'];
+  const colors = ['#555570', '#00e5ff', 'rgba(0,229,255,0.5)', 'rgba(255,75,110,0.6)',
+                  '#b8ff57', 'rgba(184,255,87,0.5)', '#00e5ff', '#ff4b6e'];
+
+  let html = '<thead><tr>';
+  cols.forEach((c, i) => {
+    html += `<th style="padding:4px 10px; text-align:right; color:${colors[i]}; border-bottom:1px solid #222230; position:sticky; top:0; background:#111118;">${c}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  rows.forEach(r => {
+    const isNearZero = Math.abs(r.prodCos) < 0.01;
+    const rowBg = isNearZero ? '' : (r.prodCos > 0 ? 'rgba(184,255,87,0.04)' : 'rgba(255,75,110,0.04)');
+    html += `<tr style="background:${rowBg};">`;
+    html += `<td style="padding:3px 10px; text-align:right; color:#888899;">${r.n}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:#00e5ff;">${r.s.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:rgba(0,229,255,0.6);">${r.c.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:rgba(255,75,110,0.7);">${r.si.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:${r.prodCos >= 0 ? '#b8ff57' : '#ff4b6e'};">${r.prodCos.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:${r.prodSin >= 0 ? '#b8ff57' : '#ff4b6e'};">${r.prodSin.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:#00e5ff;">${r.runRe.toFixed(6)}</td>`;
+    html += `<td style="padding:3px 10px; text-align:right; color:#ff4b6e;">${r.runIm.toFixed(6)}</td>`;
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  // Summary
+  document.getElementById('calcSummary').innerHTML = `
+    <span style="color:#888899;">SUM real:</span>  <span style="color:#00e5ff;">${re.toFixed(4)}</span>
+    &nbsp;&nbsp;&nbsp;
+    <span style="color:#888899;">SUM imag:</span>  <span style="color:#ff4b6e;">${im.toFixed(4)}</span>
+    <br><br>
+    <span style="color:#888899;">magnitude (raw)</span> = √(${re.toFixed(4)}² + ${im.toFixed(4)}²) = <span style="color:#b8ff57; font-size:1rem;">${mag.toFixed(4)}</span>
+    &nbsp;&nbsp;&nbsp;<span style="color:#888899; font-size:0.7rem;">← matches pfft~ / cartopol~</span>
+    <br>
+    <span style="color:#888899;">magnitude (normalized)</span> = ${mag.toFixed(4)} ÷ ${N} = <span style="color:#b8ff57; font-size:1rem;">${(mag/N).toFixed(6)}</span>
+    &nbsp;&nbsp;&nbsp;<span style="color:#888899; font-size:0.7rem;">← normalized by N (${N})</span>
+    <br><br>
+    <span style="color:#888899;">phase</span> = arctan2(${im.toFixed(4)}, ${re.toFixed(4)}) = <span style="color:#b8ff57; font-size:1rem;">${phase.toFixed(4)} rad</span>  =  <span style="color:#b8ff57;">${(phase * 180 / Math.PI).toFixed(2)}°</span>
+  `;
+
+  const wasHidden = document.getElementById('calcPanel').style.display === 'none';
+  document.getElementById('calcPanel').style.display = '';
+  drawCartopol(re, im, mag, phase);
+  if (wasHidden) {
+    document.getElementById('calcPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function drawCartopol(re, im, mag, phase) {
+  const canvas = document.getElementById('cartopolCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const size = 380;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const W = size, H = size;
+  const cx = W / 2, cy = H / 2;
+  const scale = (W / 2 - 40) / (mag > 0.01 ? mag * 1.4 : 0.5);
+
+  ctx.fillStyle = '#080810';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid circles
+  const gridVals = [0.25, 0.5, 0.75, 1.0];
+  gridVals.forEach(r => {
+    const sr = r * mag * 1.4 * scale;
+    if (sr > 5) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, sr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  });
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(W - 20, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(cx, H - 20); ctx.stroke();
+
+  // Axis tick marks
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  [-1, 1].forEach(dir => {
+    const tx = cx + dir * (W/2 - 30);
+    const ty = cy + dir * (H/2 - 30);
+    ctx.beginPath(); ctx.moveTo(tx, cy - 4); ctx.lineTo(tx, cy + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 4, ty); ctx.lineTo(cx + 4, ty); ctx.stroke();
+  });
+
+  // Axis arrowheads
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  // right arrow
+  ctx.beginPath(); ctx.moveTo(W-20, cy); ctx.lineTo(W-28, cy-4); ctx.lineTo(W-28, cy+4); ctx.closePath(); ctx.fill();
+  // up arrow
+  ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(cx-4, 28); ctx.lineTo(cx+4, 28); ctx.closePath(); ctx.fill();
+
+  // Axis labels
+  ctx.font = 'bold 11px IBM Plex Mono';
+  ctx.fillStyle = 'rgba(0,229,255,0.9)';
+  ctx.textAlign = 'right';
+  ctx.fillText('real →', W - 22, cy - 8);
+  ctx.fillStyle = 'rgba(255,75,110,0.9)';
+  ctx.textAlign = 'left';
+  ctx.fillText('↑ imag', cx + 8, 28);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '10px IBM Plex Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText('0', cx + 10, cy + 14);
+
+  // Phase arc
+  ctx.strokeStyle = 'rgba(184,255,87,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 40, 0, -phase, phase < 0);
+  ctx.stroke();
+
+  // Phase label
+  const arcLabelX = cx + 55 * Math.cos(-phase / 2);
+  const arcLabelY = cy + 55 * Math.sin(-phase / 2);
+  ctx.fillStyle = '#b8ff57';
+  ctx.font = '10px IBM Plex Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${(phase * 180 / Math.PI).toFixed(1)}°`, arcLabelX, arcLabelY);
+
+  // Magnitude vector
+  const px = cx + re * scale;
+  const py = cy - im * scale;
+
+  // real component line (cyan)
+  ctx.strokeStyle = 'rgba(0,229,255,0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 3]);
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, cy); ctx.stroke();
+  // imag component line (red)
+  ctx.strokeStyle = 'rgba(255,75,110,0.7)';
+  ctx.beginPath(); ctx.moveTo(px, cy); ctx.lineTo(px, py); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Main vector
+  ctx.strokeStyle = '#b8ff57';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(px, py);
+  ctx.stroke();
+
+  // Arrowhead
+  const angle = Math.atan2(py - cy, px - cx);
+  ctx.fillStyle = '#b8ff57';
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px - 10 * Math.cos(angle - 0.4), py - 10 * Math.sin(angle - 0.4));
+  ctx.lineTo(px - 10 * Math.cos(angle + 0.4), py - 10 * Math.sin(angle + 0.4));
+  ctx.closePath();
+  ctx.fill();
+
+  // Point dot
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(px, py, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Real component label
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = '10px IBM Plex Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText(`real = ${re.toFixed(4)}`, (cx + px) / 2, cy + 16);
+
+  // Imag component label
+  ctx.fillStyle = '#ff4b6e';
+  ctx.textAlign = 'left';
+  ctx.fillText(`imag = ${im.toFixed(4)}`, px + 8, (cy + py) / 2);
+
+  // Magnitude label on vector
+  ctx.fillStyle = '#b8ff57';
+  ctx.textAlign = 'center';
+  const midX = cx + (re * scale) / 2 - 14 * Math.sin(angle);
+  const midY = cy - (im * scale) / 2 - 14 * Math.cos(angle);
+  ctx.font = 'bold 11px IBM Plex Mono';
+  ctx.fillText(`mag = ${mag.toFixed(4)}`, midX, midY);
+
+  // Labels panel
+  document.getElementById('cartopolLabels').innerHTML = `
+    <span style="color:#888899;">point on plane:</span><br>
+    x = real &nbsp;= <span style="color:#00e5ff;">${re.toFixed(3)}</span><br>
+    y = imag &nbsp;= <span style="color:#ff4b6e;">${im.toFixed(3)}</span><br>
+    <br>
+    <span style="color:#888899;">polar coordinates:</span><br>
+    magnitude (raw) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span style="color:#b8ff57;">${mag.toFixed(3)}</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= √(${re.toFixed(3)}² + ${im.toFixed(3)}²)<br>
+    magnitude (normalized) = <span style="color:#b8ff57;">${(mag/N).toFixed(6)}</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= ${mag.toFixed(3)} ÷ ${N}<br>
+    <br>
+    phase &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span style="color:#b8ff57;">${(phase * 180 / Math.PI).toFixed(2)}°</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span style="color:#b8ff57;">${phase.toFixed(4)} rad</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= arctan2(imag, real)
+  `;
+}
+
+document.getElementById('btnCalc').addEventListener('click', () => {
+  showCalculation();
+  document.getElementById('calcTableSection').style.display = '';
+  document.getElementById('calcSummary').style.display = '';
+  document.getElementById('cartopolSection').style.display = 'none';
+});
+
+document.getElementById('btnPlot').addEventListener('click', () => {
+  showCalculation();
+  document.getElementById('calcTableSection').style.display = 'none';
+  document.getElementById('calcSummary').style.display = 'none';
+  document.getElementById('cartopolSection').style.display = '';
+});
+
+// Update plot/table live when frequency changes if panel is open
+const origRender = render;
+function renderWithCalcUpdate() {
+  origRender();
+  const panel = document.getElementById('calcPanel');
+  if (panel.style.display === 'none' || panel.style.display === '') {
+    if (panel.style.display !== 'none') {
+      const tableVisible = document.getElementById('calcTableSection').style.display !== 'none';
+      const plotVisible = document.getElementById('cartopolSection').style.display !== 'none';
+      if (tableVisible || plotVisible) showCalculation();
+    }
+  }
+}
+testSlider.removeEventListener('input', render);
+testSlider.addEventListener('input', renderWithCalcUpdate);
+
+document.getElementById('btnCloseCalc').addEventListener('click', () => {
+  document.getElementById('calcPanel').style.display = 'none';
+});
+
+// ── Tab switching ─────────────────────────────────────────
+function switchTab(n) {
+  [0,1,2,3,4].forEach(i => {
+    const t = document.getElementById('tab'+i);
+    if (t) t.style.display = i === n ? '' : 'none';
+    const b = document.getElementById('tabBtn'+i);
+    if (b) {
+      b.style.borderColor = i === n ? 'var(--accent)' : '';
+      b.style.color = i === n ? 'var(--accent)' : '#ffffff';
+      b.style.background = i === n ? 'rgba(0,229,255,0.07)' : 'transparent';
+    }
+  });
+  document.getElementById('calcPanel').style.display = 'none';
+  if (n === 2) buildBinTable();
+  if (n === 3) { getBins(); setTimeout(drawOverlay, 100); }
+  if (n === 4) setTimeout(drawWindowPlots, 100);
+}
+
+// ── Full DFT calculation ──────────────────────────────────
+const FULL_N = HARP_WAVE.length; // 512
+const FULL_SRATE = 48000;
+const FULL_BIN_WIDTH = FULL_SRATE / FULL_N; // 93.75 Hz
+const NUM_BINS = FULL_N / 2; // 256 useful bins
+
+function computeFullDFT() {
+  const signal = HARP_WAVE;
+  const bins = [];
+  for (let k = 0; k <= NUM_BINS; k++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < FULL_N; n++) {
+      re += signal[n] * Math.cos(2 * Math.PI * k * n / FULL_N);
+      im -= signal[n] * Math.sin(2 * Math.PI * k * n / FULL_N);
+    }
+    const mag = Math.sqrt(re * re + im * im);
+    const phase = Math.atan2(im, re);
+    const hz = k * FULL_BIN_WIDTH;
+    bins.push({ k, hz, re, im, mag, magNorm: mag / FULL_N, phase });
+  }
+  return bins;
+}
+
+// Compute once and cache
+let allBins = null;
+let binSortMode = 'bin';
+
+function getBins() {
+  if (!allBins) allBins = computeFullDFT();
+  return allBins;
+}
+
+// ── Resynthesis ───────────────────────────────────────────
+function resynthesizeAll(bins) {
+  const out = new Float32Array(FULL_N);
+  for (const b of bins) {
+    if (b.k === 0 || b.k === NUM_BINS) continue;
+    const amp = b.mag / FULL_N;
+    for (let n = 0; n < FULL_N; n++) {
+      out[n] += amp * Math.cos(2 * Math.PI * b.k * n / FULL_N - b.phase);
+    }
+  }
+  // scale by 2 because we only use positive frequencies
+  for (let n = 0; n < FULL_N; n++) out[n] *= 2 / FULL_N;
+  return out;
+}
+
+function resynthBin(bin) {
+  const out = new Float32Array(FULL_N);
+  const amp = bin.mag / FULL_N;
+  for (let n = 0; n < FULL_N; n++) {
+    out[n] = amp * Math.cos(2 * Math.PI * bin.k * n / FULL_N - bin.phase) * 2;
+  }
+  return out;
+}
+
+// ── Draw helpers for tab2 ─────────────────────────────────
+function drawDualWave(canvas, arr1, arr2, color1, color2) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || canvas.parentElement.offsetWidth || 800;
+  const H = canvas.offsetHeight || 140;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#080810'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  const maxVal = Math.max(...arr1.map(Math.abs), ...arr2.map(Math.abs), 0.01);
+
+  [[arr1, color1, 1.5], [arr2, color2, 1.5]].forEach(([arr, color, lw]) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = (i / (arr.length - 1)) * W;
+      const y = H/2 - (arr[i] / maxVal) * (H/2 - 8);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+}
+
+// ── Bin table ─────────────────────────────────────────────
+let builtOnce = false;
+function buildBinTable() {
+  if (!builtOnce) {
+    // Draw resynthesis comparison first
+    const bins = getBins();
+    const resynth = resynthesizeAll(bins);
+    const orig = new Float32Array(HARP_WAVE);
+    const rc = document.getElementById('resynthCanvas');
+    drawDualWave(rc, orig, resynth, '#00e5ff', '#b8ff57');
+
+    // RMS error
+    let err = 0;
+    for (let n = 0; n < FULL_N; n++) err += (orig[n] - resynth[n]) ** 2;
+    document.getElementById('resynthError').textContent =
+      `RMS reconstruction error: ${Math.sqrt(err / FULL_N).toFixed(6)} (should be near zero — confirms DFT is invertible)`;
+
+    builtOnce = true;
+  }
+  renderBinTable();
+  // draw overlay after table renders so canvas has dimensions
+  setTimeout(drawOverlay, 100);
+}
+
+function sortBins(mode) {
+  binSortMode = mode;
+  document.getElementById('btnSortBin').style.borderColor = mode === 'bin' ? 'var(--accent)' : '';
+  document.getElementById('btnSortBin').style.color = mode === 'bin' ? 'var(--accent)' : '#ffffff';
+  document.getElementById('btnSortMag').style.borderColor = mode === 'mag' ? 'var(--accent)' : '';
+  document.getElementById('btnSortMag').style.color = mode === 'mag' ? 'var(--accent)' : '#ffffff';
+  renderBinTable();
+}
+
+function renderBinTable() {
+  const bins = [...getBins()];
+  if (binSortMode === 'mag') bins.sort((a, b) => b.mag - a.mag);
+
+  const maxMag = Math.max(...bins.map(b => b.mag));
+  const table = document.getElementById('binTable');
+
+  const cols = ['bin k', 'freq (Hz)', 'real', 'imag', 'magnitude (raw)', 'magnitude (norm)', 'phase (rad)', 'phase (°)', ''];
+  let h = '<thead><tr>';
+  cols.forEach(c => {
+    h += `<th style="padding:5px 10px; text-align:right; color:#888899; border-bottom:1px solid #222230; font-weight:400; white-space:nowrap;">${c}</th>`;
+  });
+  h += '</tr></thead><tbody>';
+
+  bins.forEach(b => {
+    const isHarmonic = b.mag / maxMag > 0.1;
+    const barW = Math.round((b.mag / maxMag) * 80);
+    const rowColor = isHarmonic ? 'rgba(184,255,87,0.04)' : '';
+    const magColor = isHarmonic ? '#b8ff57' : '#ffffff';
+    h += `<tr style="background:${rowColor}; cursor:pointer;" onclick="showBinDetail(${b.k})">`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#888899;">${b.k}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#ffffff;">${b.hz.toFixed(2)}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#00e5ff;">${b.re.toFixed(2)}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#ff4b6e;">${b.im.toFixed(2)}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:${magColor};">
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
+              <div style="width:${barW}px; height:4px; background:${isHarmonic ? '#b8ff57' : '#333350'}; flex-shrink:0;"></div>
+              ${b.mag.toFixed(2)}
+            </div>
+          </td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:${magColor};">${b.magNorm.toFixed(5)}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#888899;">${b.phase.toFixed(4)}</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#888899;">${(b.phase * 180 / Math.PI).toFixed(1)}°</td>`;
+    h += `<td style="padding:4px 10px; text-align:right; color:#888899; font-size:0.65rem;">▶ view</td>`;
+    h += '</tr>';
+  });
+  h += '</tbody>';
+  table.innerHTML = h;
+}
+
+function showBinDetail(k) {
+  const bins = getBins();
+  const b = bins[k];
+  const sine = resynthBin(b);
+  const orig = new Float32Array(HARP_WAVE);
+
+  // Update the top canvas
+  const rc = document.getElementById('resynthCanvas');
+  drawDualWave(rc, orig, sine, '#00e5ff', '#b8ff57');
+
+  // Update title and legend
+  document.getElementById('resynthTitle').textContent =
+    `bin ${b.k} · ${b.hz.toFixed(2)} Hz · mag = ${b.mag.toFixed(2)} · phase = ${(b.phase * 180 / Math.PI).toFixed(1)}°`;
+  document.getElementById('resynthLegend2').innerHTML =
+    `<span class="dot" style="background:#b8ff57"></span>bin ${b.k} sine wave (${b.hz.toFixed(2)} Hz)`;
+  document.getElementById('resynthError').innerHTML =
+    `real = <span style="color:#00e5ff">${b.re.toFixed(4)}</span> &nbsp;&nbsp;
+     imag = <span style="color:#ff4b6e">${b.im.toFixed(4)}</span> &nbsp;&nbsp;
+     mag (raw) = <span style="color:#b8ff57">${b.mag.toFixed(4)}</span> &nbsp;&nbsp;
+     mag (norm) = <span style="color:#b8ff57">${b.magNorm.toFixed(6)}</span> &nbsp;&nbsp;
+     phase = <span style="color:#b8ff57">${b.phase.toFixed(4)} rad = ${(b.phase * 180 / Math.PI).toFixed(2)}°</span>`;
+  document.getElementById('resynthBack').style.display = '';
+
+  // Scroll to top of tab
+  document.getElementById('tab2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showAllBins() {
+  const bins = getBins();
+  const resynth = resynthesizeAll(bins);
+  const orig = new Float32Array(HARP_WAVE);
+  const rc = document.getElementById('resynthCanvas');
+  drawDualWave(rc, orig, resynth, '#00e5ff', '#b8ff57');
+  document.getElementById('resynthTitle').textContent = 'resynthesis — sum of all bins vs original signal';
+  document.getElementById('resynthLegend2').innerHTML =
+    '<span class="dot" style="background:#b8ff57"></span>reconstructed (sum of all bins)';
+  let err = 0;
+  for (let n = 0; n < FULL_N; n++) err += (orig[n] - resynth[n]) ** 2;
+  document.getElementById('resynthError').textContent =
+    `RMS reconstruction error: ${Math.sqrt(err / FULL_N).toFixed(6)} (should be near zero — confirms DFT is invertible)`;
+  document.getElementById('resynthBack').style.display = 'none';
+}
+function magToColor(normMag, alpha) {
+  // low mag → red, medium → orange, high → green
+  if (normMag < 0.03)  return `rgba(255,75,110,${alpha})`;
+  if (normMag < 0.1)   return `rgba(255,170,0,${alpha})`;
+  return `rgba(184,255,87,${alpha})`;
+}
+
+function drawOverlay() {
+  const bins = getBins();
+  const orig = new Float32Array(HARP_WAVE);
+  const canvas = document.getElementById('overlayCanvas');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || canvas.parentElement.offsetWidth || 800;
+  const H = 300;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#080810';
+  ctx.fillRect(0, 0, W, H);
+
+  // zero line
+  ctx.strokeStyle = '#1e1e2e';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  const maxOrig = Math.max(...orig.map(Math.abs), 0.01);
+  const maxMag = Math.max(...bins.map(b => b.magNorm));
+  const activeBins = bins.filter(b => b.k > 0 && b.mag > 0.3); // skip bin 0 (DC)
+
+  // Sort weakest first so strongest draw on top
+  activeBins.sort((a, b) => a.magNorm - b.magNorm);
+
+  activeBins.forEach(b => {
+    const sine = resynthBin(b);
+    const relMag = b.magNorm / maxMag;
+    const alpha = Math.min(0.05 + relMag * 0.75, 0.9);
+    const lw = 0.4 + relMag * 1.8;
+    ctx.strokeStyle = `rgba(255,75,110,${alpha.toFixed(3)})`;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let n = 0; n < sine.length; n++) {
+      const x = (n / (sine.length - 1)) * W;
+      const y = H/2 - (sine[n] / maxOrig) * (H/2 - 12);
+      n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+
+  // Original harp on top — bright cyan, thick
+  ctx.strokeStyle = '#00e5ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let n = 0; n < orig.length; n++) {
+    const x = (n / (orig.length - 1)) * W;
+    const y = H/2 - (orig[n] / maxOrig) * (H/2 - 12);
+    n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+// ── Window & Overlap plots ───────────────────────────────
+function drawWindowPlots() {
+  // Hanning window
+  const wc = document.getElementById('windowCanvas');
+  const oc = document.getElementById('overlapCanvas');
+  if (!wc || !oc) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const N = 256;
+
+  // -- Hanning window --
+  const wW = wc.offsetWidth || 500;
+  const wH = 100;
+  wc.width = wW * dpr; wc.height = wH * dpr;
+  const wctx = wc.getContext('2d');
+  wctx.scale(dpr, dpr);
+  wctx.fillStyle = '#080810'; wctx.fillRect(0, 0, wW, wH);
+
+  // baseline
+  wctx.strokeStyle = '#1e1e2e'; wctx.lineWidth = 1;
+  wctx.beginPath(); wctx.moveTo(0, wH - 10); wctx.lineTo(wW, wH - 10); wctx.stroke();
+
+  // window shape filled
+  wctx.fillStyle = 'rgba(0,229,255,0.12)';
+  wctx.beginPath();
+  wctx.moveTo(0, wH - 10);
+  for (let i = 0; i <= N; i++) {
+    const w = 0.5 * (1 - Math.cos(2 * Math.PI * i / N));
+    const x = (i / N) * wW;
+    const y = (wH - 10) - w * (wH - 20);
+    i === 0 ? wctx.lineTo(x, y) : wctx.lineTo(x, y);
+  }
+  wctx.lineTo(wW, wH - 10);
+  wctx.closePath();
+  wctx.fill();
+
+  // window outline
+  wctx.strokeStyle = '#00e5ff'; wctx.lineWidth = 2;
+  wctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const w = 0.5 * (1 - Math.cos(2 * Math.PI * i / N));
+    const x = (i / N) * wW;
+    const y = (wH - 10) - w * (wH - 20);
+    i === 0 ? wctx.moveTo(x, y) : wctx.lineTo(x, y);
+  }
+  wctx.stroke();
+
+  // labels
+  wctx.font = '10px IBM Plex Mono';
+  wctx.fillStyle = '#888899';
+  wctx.textAlign = 'left'; wctx.fillText('0', 4, wH - 13);
+  wctx.textAlign = 'center'; wctx.fillText('N/2', wW/2, 12);
+  wctx.textAlign = 'right'; wctx.fillText('N', wW - 4, wH - 13);
+  wctx.fillStyle = '#00e5ff'; wctx.textAlign = 'center';
+  wctx.fillText('1.0', wW/2, wH - 10 - (wH - 20) - 4);
+
+  // -- Overlapping frames --
+  const oW = oc.offsetWidth || 500;
+  const oH = 100;
+  oc.width = oW * dpr; oc.height = oH * dpr;
+  const octx = oc.getContext('2d');
+  octx.scale(dpr, dpr);
+  octx.fillStyle = '#080810'; octx.fillRect(0, 0, oW, oH);
+
+  // draw 5 overlapping Hanning windows, each offset by N/4
+  const frameW = oW * 0.38; // width of one frame on screen
+  const hop = frameW / 4;
+  const colors = ['#ff4b6e','#ffaa00','#b8ff57','#00e5ff','#cc88ff'];
+
+  for (let f = 0; f < 5; f++) {
+    const startX = f * hop;
+    octx.strokeStyle = colors[f];
+    octx.lineWidth = 1.5;
+    octx.globalAlpha = 0.85;
+    octx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const w = 0.5 * (1 - Math.cos(2 * Math.PI * i / N));
+      const x = startX + (i / N) * frameW;
+      const y = (oH - 8) - w * (oH - 18);
+      i === 0 ? octx.moveTo(x, y) : octx.lineTo(x, y);
+    }
+    octx.stroke();
+  }
+  octx.globalAlpha = 1;
+
+  // sum line
+  octx.strokeStyle = '#ffffff'; octx.lineWidth = 1.5;
+  octx.setLineDash([4, 3]);
+  octx.beginPath();
+  const sumY = (oH - 8) - 1.0 * (oH - 18);
+  octx.moveTo(0, sumY); octx.lineTo(oW * 0.9, sumY);
+  octx.stroke();
+  octx.setLineDash([]);
+  octx.font = '10px IBM Plex Mono';
+  octx.fillStyle = '#ffffff'; octx.textAlign = 'left';
+  octx.fillText('sum = const', oW * 0.91, sumY + 4);
+
+  // hop labels
+  octx.fillStyle = '#888899'; octx.font = '9px IBM Plex Mono';
+  octx.textAlign = 'center';
+  for (let f = 0; f < 4; f++) {
+    const x = f * hop + hop/2;
+    octx.fillText('hop', x, oH - 1);
+  }
+}
+
+
+</script>
+</body>
+</html>
